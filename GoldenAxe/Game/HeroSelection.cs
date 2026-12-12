@@ -33,13 +33,13 @@ internal sealed class HeroSelection
     internal static HeroSelection Load(ArcadeData data, int hero, bool demo, Action<ArcadeSound, float> playSound = null)
     {
         var skull = ArcadeTitleCard.Load("select.png", 256);
-        return skull == null ? null : new HeroSelection(data, skull, Math.Clamp(hero, 0, data.Heroes.Length - 1), demo, playSound);
+        return skull == null ? null : new HeroSelection(data, skull, Math.Clamp(hero, 0, data.PlayableHeroes.Length - 1), demo, playSound);
     }
 
     private HeroSelection(ArcadeData data, ArcadeTitleCard skull, int hero, bool demo, Action<ArcadeSound, float> playSound)
     {
         m_data = data;
-        m_count = data.Heroes.Length;
+        m_count = data.PlayableHeroes.Length;
         m_playSound = playSound;
         m_skull = skull;
         m_demo = demo;
@@ -76,11 +76,11 @@ internal sealed class HeroSelection
         m_textBlack = Pen(Rgb.Black);
         m_textGold = Pen(new Rgb(255, 212, 64));
         m_textCyan = Pen(new Rgb(92, 218, 255));
-        m_pens = data.Heroes.Select(h => data.SpriteColors[h.Palette]
+        m_pens = data.PlayableHeroes.Select(h => data.SpriteColors[h.Palette]
             .Select(c => Pen(new Rgb((byte)(c >> 16), (byte)(c >> 8), (byte)c))).ToArray()).ToArray();
-        m_hudPortraitPens = data.Heroes.Select(h => h.PortraitColors
+        m_hudPortraitPens = data.PlayableHeroes.Select(h => h.PortraitColors
             .Select(c => Pen(new Rgb((byte)(c >> 16), (byte)(c >> 8), (byte)c))).ToArray()).ToArray();
-        m_selectPortraits = data.Heroes.Select(h =>
+        m_selectPortraits = data.PlayableHeroes.Select(h =>
         {
             if (h.SelectPortrait is not { } p)
                 return ((int Width, int Height, short[] Pixels)?)null;
@@ -139,7 +139,7 @@ internal sealed class HeroSelection
         Array.Sort(figures);
         foreach (var (depth, hero, x) in figures)
         {
-            var def = m_data.Heroes[hero];
+            var def = m_data.PlayableHeroes[hero];
             var isCustom = def.SelectFrameOverride.HasValue;
             var frameIndex = def.SelectFrameOverride ?? (450 + hero);
             var frame = m_data.Frames[frameIndex];
@@ -176,7 +176,7 @@ internal sealed class HeroSelection
     {
         const int frameCenterX = 259;
         const int portraitTop = 76;
-        var hero = m_data.Heroes[heroIndex];
+        var hero = m_data.PlayableHeroes[heroIndex];
 
         if (m_selectPortraits[heroIndex] is { } sp)
         {

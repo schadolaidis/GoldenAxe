@@ -46,6 +46,10 @@ internal sealed class ArcadeData
 
     public SpriteFrame[] Frames { get; }
     public HeroDefinition[] Heroes { get; }
+    public HeroDefinition[] PlayableHeroes { get; }
+    public bool HasCustomRoster { get; }
+    public int ToHeroIndex(int playableIndex) =>
+        Array.IndexOf(Heroes, PlayableHeroes[Math.Clamp(playableIndex, 0, PlayableHeroes.Length - 1)]);
     public Dictionary<int, AnimationStep[]> Animations { get; }
     public Dictionary<int, int[]> Attacks { get; }
     public Dictionary<int, int[][]> Riders { get; }
@@ -315,6 +319,8 @@ internal sealed class ArcadeData
         SpritePens = spritePens;
         SpriteStride = spriteStride;
         Heroes = [..HeroDefinition.All, ..customHeroes];
+        HasCustomRoster = customHeroes.Length > 0;
+        PlayableHeroes = HasCustomRoster ? customHeroes : HeroDefinition.All;
         (TilePens, TileStride) = ReadPens(Path.Combine(directory, "tiles.png"), 32);
         Foreground = ReadLayer(level["fg"]);
         Background = ReadLayer(level["bg"]);

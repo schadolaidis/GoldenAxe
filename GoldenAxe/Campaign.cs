@@ -115,7 +115,9 @@ internal sealed class Campaign : IDisposable
         m_pixels = new PixelScreenData(ArcadeData.Width, ArcadeData.Height, m_data.Palette);
         m_intro = ArcadeTitleCard.Load("intro.png", m_data.Palette.Length);
         m_introTicks = m_intro == null ? 0 : IntroDurationTicks;
-        m_title = ArcadeTitleCard.TryLoad(System.IO.Path.Combine(ArcadeData.LocalAssetDirectory, "title.png"), m_data.Palette.Length);
+        m_title = m_data.HasCustomRoster
+            ? ArcadeTitleCard.Load("title.png", m_data.Palette.Length)
+            : ArcadeTitleCard.TryLoad(System.IO.Path.Combine(ArcadeData.LocalAssetDirectory, "title.png"), m_data.Palette.Length);
         m_animatedTitle = m_title == null ? AnimatedTitle.Load(m_data) : null;
         if (m_title == null && m_animatedTitle == null)
             m_title = ArcadeTitleCard.Load("title.png", m_data.Palette.Length);
@@ -178,7 +180,7 @@ internal sealed class Campaign : IDisposable
                     int hero = m_selection.Hero;
                     if (IsInteractive)
                         HeroPreference.Selected = hero;
-                    if (m_game.Character != m_data.Heroes[hero])
+                    if (m_game.Character != m_data.PlayableHeroes[hero])
                         StartGame(hero);
                     m_selection = null;
                     m_keyboard.Clear();
@@ -314,7 +316,7 @@ internal sealed class Campaign : IDisposable
     private void StartGame(int hero)
     {
         m_album = new VictoryAlbum();
-        m_game = new Game(m_data, hero, playOpening: true);
+        m_game = new Game(m_data, m_data.ToHeroIndex(hero), playOpening: true);
         if (m_audio != null)
             m_game.PlaySound = m_audio.Play;
     }

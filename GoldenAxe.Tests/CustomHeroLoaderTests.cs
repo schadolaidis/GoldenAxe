@@ -44,17 +44,19 @@ public class CustomHeroLoaderTests
         Assert.That(data0.Heroes[3].CustomPortraitPens, Is.Not.Null);
         Assert.That(data0.Heroes[3].SelectFrameOverride, Is.GreaterThanOrEqualTo(1177));
 
-        // HeroSelection rotates cleanly across all 4 heroes and renders without error.
-        var selection = HeroSelection.Load(data0, hero: 3, demo: false);
+        // HeroSelection exposes only the custom hero when custom heroes are installed.
+        Assert.That(data0.PlayableHeroes.Length, Is.EqualTo(1));
+        Assert.That(data0.PlayableHeroes[0].Name, Is.EqualTo("CYBER KNIGHT"));
+        var selection = HeroSelection.Load(data0, hero: 0, demo: false);
         Assert.That(selection, Is.Not.Null);
-        Assert.That(selection.Hero, Is.EqualTo(3));
+        Assert.That(selection.Hero, Is.EqualTo(0));
         var selectScreen = new PixelScreenData(ArcadeData.Width, ArcadeData.Height, selection.Palette);
         selection.Draw(selectScreen, selection.Palette);
         selection.Tick(new GameInput(X: -1));
         Assert.That(selection.Hero, Is.EqualTo(0));
 
         // Game initializes with custom hero, walks, attacks, renders HUD portrait, and continues to area 1.
-        var game = new Game(data0, character: 3);
+        var game = new Game(data0, character: data0.ToHeroIndex(0));
         Assert.That(game.Character.Name, Is.EqualTo("CYBER KNIGHT"));
         var renderer = new ArcadeRenderer(data0);
         var screen = new PixelScreenData(ArcadeData.Width, ArcadeData.Height, data0.Palette);
@@ -74,37 +76,58 @@ public class CustomHeroLoaderTests
         Assert.That(continued.Character.Name, Is.EqualTo("CYBER KNIGHT"));
     }
 
-    [TestCase("FISTO", "fisto")]
-    [TestCase("PFEILCHEN", "pfeilchen")]
-    [TestCase("RAX3L", "rax3l")]
-    public void BundledCustomHeroLoadsAndRendersCleanly(string heroName, string slug)
+    [Test]
+    public void CustomThreeHeroRosterReplacesBuiltInHeroesOnTitleAndSelection()
     {
         var data = new ArcadeData(ArcadeData.AssetDirectory, 0);
-        Assert.That(data.Heroes.Length, Is.GreaterThanOrEqualTo(6), "Built-in 3 + Fisto + Pfeilchen + rax3L should be loaded.");
-        var heroIndex = Array.FindIndex(data.Heroes, h => h.Name.Equals(heroName, StringComparison.OrdinalIgnoreCase));
-        Assert.That(heroIndex, Is.GreaterThanOrEqualTo(3), $"{heroName} should load as a custom hero.");
-        Assert.That(data.Heroes[heroIndex].SelectPortrait, Is.Not.Null);
+        Assert.That(data.HasCustomRoster, Is.True);
+        Assert.That(data.PlayableHeroes.Select(h => h.Name).ToArray(),
+            Is.EqualTo(new[] { "FISTO", "PFEILCHEN", "RAX3L" }));
 
-        var selection = HeroSelection.Load(data, hero: heroIndex, demo: false);
+        var intro = ArcadeTitleCard.Load("intro.png", data.Palette.Length);
+        var title = ArcadeTitleCard.Load("title.png", data.Palette.Length);
+        Assert.That(intro, Is.Not.Null);
+        Assert.That(title, Is.Not.Null);
+
+        var introScreen = new PixelScreenData(ArcadeData.Width, ArcadeData.Height, intro.Palette);
+        intro.Draw(introScreen, intro.Palette, 1.0);
+
+        var titleScreen = new PixelScreenData(ArcadeData.Width, ArcadeData.Height, title.Palette);
+        title.Draw(titleScreen, title.Palette, 1.0);
+
+        // Render 3-hero Selection Screen with Pfeilchen (center hero, index 1) in front between Fisto and rax3L
+        var selection = HeroSelection.Load(data, hero: 1, demo: false);
         Assert.That(selection, Is.Not.Null);
         var selectScreen = new PixelScreenData(ArcadeData.Width, ArcadeData.Height, selection.Palette);
         selection.Draw(selectScreen, selection.Palette);
-
-        var game = new Game(data, character: heroIndex);
-        game.Add(ActorKind.Heninger, Moves.Heninger, 0x1b, 16, game.Hero.X + 24, game.Hero.Z);
-        game.Tick(new GameInput(Attack: true));
-        for (var i = 0; i < 8; i++)
-            game.Tick(default);
-        var stageScreen = new PixelScreenData(ArcadeData.Width, ArcadeData.Height, data.Palette);
-        new ArcadeRenderer(data).Draw(stageScreen, game);
 
         var outDir = Environment.GetEnvironmentVariable("GOLDENAXE_SNAPSHOT_DIR");
         if (!string.IsNullOrEmpty(outDir))
         {
             Directory.CreateDirectory(outDir);
-            SaveScaledBgra(selectScreen, Path.Combine(outDir, $"{slug}_select.png"), scale: 3);
-            SaveScaledBgra(stageScreen, Path.Combine(outDir, $"{slug}_stage1.png"), scale: 3);
+            SaveScaledBgra(introScreen, Path.Combine(outDir, "game_intro.png"), scale: 3);
+            SaveScaledBgra(titleScreen, Path.Combine(outDir, "game_title.png"), scale: 3);
+            SaveScaledBgra(selectScreen, Path.Combine(outDir, "game_select_3heroes.png"), scale: 3);
         }
+    }
+
+    [TestCase("FISTO", 0)]
+    [TestCase("PFEILCHEN", 1)]
+    [TestCase("RAX3L", 2)]
+    public void BundledCustomHeroLoadsAndFightsCleanly(string heroName, int playableIndex)
+    {
+        var data = new ArcadeData(ArcadeData.AssetDirectory, 0);
+        Assert.That(data.PlayableHeroes[playableIndex].Name, Is.EqualTo(heroName));
+        Assert.That(data.PlayableHeroes[playableIndex].SelectPortrait, Is.Not.Null);
+
+        var game = new Game(data, character: data.ToHeroIndex(playableIndex));
+        Assert.That(game.Character.Name, Is.EqualTo(heroName));
+        game.Add(ActorKind.Heninger, Moves.Heninger, 0x1b, 16, game.Hero.X + 24, game.Hero.Z);
+        game.Tick(new GameInput(Attack: true));
+        for (var i = 0; i < 8; i++)
+            game.Tick(default);
+        var stageScreen = new PixelScreenData(ArcadeData.Width, ArcadeData.Height, data.Palette);
+        Assert.DoesNotThrow(() => new ArcadeRenderer(data).Draw(stageScreen, game));
     }
 
     private static void SaveScaledBgra(PixelScreenData screen, string path, int scale)
