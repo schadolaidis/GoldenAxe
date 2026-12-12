@@ -466,6 +466,7 @@ def build_hero_json(
     portrait_colors: List[str],
     frames: Dict[str, List[int]],
     weapon_swipes: bool,
+    combat_style: str = "balanced",
 ) -> dict:
     # Build ordered frame list & lookup index
     frame_names = list(frames.keys())
@@ -480,7 +481,7 @@ def build_hero_json(
         "walk": [step("walk1", 6), step("walk2", 6), step("walk3", 6), step("walk4", 6)],
         "walkUp": [step("walk1", 6), step("walk2", 6), step("walk3", 6), step("walk4", 6)],
         "run": [step("run1", 5), step("run2", 5), step("run3", 5), step("run2", 5)],
-        # Attacks: hitStepIndex aligns with peak slash frame
+        # Attacks: hitStepIndex aligns with peak strike frame
         "atk1": [
             step("atk_windup", 4),
             step("atk_windup", 4),
@@ -523,18 +524,33 @@ def build_hero_json(
     }
 
     # [knockFlag, damage, hitStepIndex, hitLeft, hitRight, hitTop, hitBottom]
-    attacks = {
-        "atk1": [1, 2, 2, 0, 34, -56, -12],
-        "atk2": [1, 2, 2, 0, 38, -58, -12],
-        "atk3": [5, 3, 2, 0, 42, -60, -10],
-        "atk4": [5, 4, 2, 0, 44, -62, -10],
-        "jumpAttack": [5, 3, 1, 0, 34, -48, 4],
-        "knee": [1, 2, 1, 0, 26, -48, -8],
-        "throw": [5, 4, 1, 0, 30, -52, -8],
-        "back": [5, 3, 1, 0, 38, -56, -10],
-        "dash": [5, 3, 0, 0, 36, -54, -10],
-        "plunge": [5, 4, 0, 0, 34, -46, 8],
-    }
+    if combat_style == "brawler":
+        # Heavy unarmed Iron-Fist Brawler: tighter punch reach, higher impact damage & knockback
+        attacks = {
+            "atk1": [1, 3, 2, 0, 30, -54, -12],
+            "atk2": [1, 3, 2, 0, 32, -56, -12],
+            "atk3": [5, 5, 2, 0, 36, -58, -10],
+            "atk4": [6, 6, 2, 0, 38, -60, -10],
+            "jumpAttack": [5, 5, 1, 0, 30, -48, 4],
+            "knee": [1, 3, 1, 0, 26, -48, -8],
+            "throw": [5, 5, 1, 0, 30, -52, -8],
+            "back": [5, 5, 1, 0, 34, -56, -10],
+            "dash": [5, 5, 0, 0, 34, -54, -10],
+            "plunge": [5, 6, 0, 0, 32, -46, 8],
+        }
+    else:
+        attacks = {
+            "atk1": [1, 2, 2, 0, 34, -56, -12],
+            "atk2": [1, 2, 2, 0, 38, -58, -12],
+            "atk3": [5, 3, 2, 0, 42, -60, -10],
+            "atk4": [5, 4, 2, 0, 44, -62, -10],
+            "jumpAttack": [5, 3, 1, 0, 34, -48, 4],
+            "knee": [1, 2, 1, 0, 26, -48, -8],
+            "throw": [5, 4, 1, 0, 30, -52, -8],
+            "back": [5, 3, 1, 0, 38, -56, -10],
+            "dash": [5, 3, 0, 0, 36, -54, -10],
+            "plunge": [5, 4, 0, 0, 34, -46, 8],
+        }
 
     return {
         "schemaVersion": 1,
@@ -573,6 +589,7 @@ def main() -> None:
     parser.add_argument("--resample", choices=["box", "nearest"], default="box")
     parser.add_argument("--no-outline", action="store_true", help="Do not enforce a 1px #000000 outer silhouette outline")
     parser.add_argument("--weapon-swipes", action="store_true", help="Keep classic Golden Axe weapon swipe overlays")
+    parser.add_argument("--style", choices=["balanced", "brawler"], default="balanced", help="Combat hitbox/damage profile")
     args = parser.parse_args()
 
     src = Image.open(args.input).convert("RGBA")
@@ -657,6 +674,7 @@ def main() -> None:
         portrait_colors=portrait_colors,
         frames=frame_meta,
         weapon_swipes=args.weapon_swipes,
+        combat_style=args.style,
     )
 
     args.out.mkdir(parents=True, exist_ok=True)
