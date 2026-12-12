@@ -16,6 +16,9 @@ internal sealed class HeroSelection
     private readonly ArcadeTitleCard m_skull;
     private readonly ArcadeData m_data;
     private readonly byte[][] m_pens;
+    private readonly (int Width, int Height, short[] Pixels)?[] m_selectPortraits;
+    private readonly byte[][] m_hudPortraitPens;
+    private readonly byte m_textGold, m_textCyan, m_textBlack;
     private readonly bool m_demo;
     private readonly int m_count;
     private int m_target, m_previousDirection, m_age;
@@ -70,8 +73,25 @@ internal sealed class HeroSelection
             }
             return (byte)best;
         }
+        m_textBlack = Pen(Rgb.Black);
+        m_textGold = Pen(new Rgb(255, 212, 64));
+        m_textCyan = Pen(new Rgb(92, 218, 255));
         m_pens = data.Heroes.Select(h => data.SpriteColors[h.Palette]
             .Select(c => Pen(new Rgb((byte)(c >> 16), (byte)(c >> 8), (byte)c))).ToArray()).ToArray();
+        m_hudPortraitPens = data.Heroes.Select(h => h.PortraitColors
+            .Select(c => Pen(new Rgb((byte)(c >> 16), (byte)(c >> 8), (byte)c))).ToArray()).ToArray();
+        m_selectPortraits = data.Heroes.Select(h =>
+        {
+            if (h.SelectPortrait is not { } p)
+                return ((int Width, int Height, short[] Pixels)?)null;
+            var mapped = new short[p.RgbPixels.Length];
+            for (var i = 0; i < mapped.Length; i++)
+            {
+                var rgb = p.RgbPixels[i];
+                mapped[i] = rgb < 0 ? (short)-1 : Pen(new Rgb((byte)(rgb >> 16), (byte)(rgb >> 8), (byte)rgb));
+            }
+            return (p.Width, p.Height, mapped);
+        }).ToArray();
     }
 
     internal bool Tick(GameInput input)
@@ -113,34 +133,113 @@ internal sealed class HeroSelection
         for (int i = 0; i < figures.Length; i++)
         {
             double angle = (i - m_position) * Math.Tau / m_count;
-            // The set-6 anchors turn around the left hand. Ax's frame sits slightly farther left.
-            figures[i] = (Math.Cos(angle), i, (i == 0 ? 80 : 85) + 31 * Math.Sin(angle));
+            // Orbit centered on the carved runic stone pedestal.
+            figures[i] = (Math.Cos(angle), i, 102 + 40 * Math.Sin(angle));
         }
         Array.Sort(figures);
         foreach (var (depth, hero, x) in figures)
         {
-            var frameIndex = m_data.Heroes[hero].SelectFrameOverride ?? (450 + hero);
+            var def = m_data.Heroes[hero];
+            var isCustom = def.SelectFrameOverride.HasValue;
+            var frameIndex = def.SelectFrameOverride ?? (450 + hero);
             var frame = m_data.Frames[frameIndex];
-            double scale = 0.81 + 0.19 * depth;
+            double scale = 0.80 + 0.20 * depth;
             int width = Math.Max(1, (int)Math.Round(frame.Width * scale));
             int height = Math.Max(1, (int)Math.Round(frame.Height * scale));
-            int left = (int)Math.Round(x - (frame.Ox + frame.Width) * scale);
-            int top = (int)Math.Round(175 + 19 * depth + frame.Oy * scale);
+            int left = isCustom
+                ? (int)Math.Round(x + frame.Ox * scale)
+                : (int)Math.Round(x - (frame.Ox + frame.Width) * scale);
+            int top = (int)Math.Round(182 + 16 * depth + frame.Oy * scale);
             // Fully opaque at the front of the orbit, 45% opaque at the back.
             double distance = (1 - depth) / 2;
             byte opacity = (byte)Math.Round(255 * (1 - 0.55 * distance));
             screen.BeginTranslucentSprite(opacity);
             for (int row = 0; row < height; row++)
             {
-                int source = (frame.Y + row * frame.Height / height) * m_data.SpriteStride + frame.X + frame.Width - 1;
+                int rowStart = (frame.Y + row * frame.Height / height) * m_data.SpriteStride + frame.X;
                 for (int col = 0; col < width; col++)
                 {
-                    byte pen = m_data.SpritePens[source - col * frame.Width / width];
+                    int sx = isCustom
+                        ? col * frame.Width / width
+                        : frame.Width - 1 - col * frame.Width / width;
+                    byte pen = m_data.SpritePens[rowStart + sx];
                     if (pen is > 0 and < 15)
                         screen.SetPixel(left + col, top + row, m_pens[hero][pen]);
                 }
             }
             screen.EndTranslucentSprite();
         }
+        DrawHeroPlaque(screen, Hero);
     }
+
+    private void DrawHeroPlaque(PixelScreenData screen, int heroIndex)
+    {
+        const int frameCenterX = 259;
+        const int portraitTop = 76;
+        var hero = m_data.Heroes[heroIndex];
+
+        if (m_selectPortraits[heroIndex] is { } sp)
+        {
+            var left = frameCenterX - sp.Width / 2;
+            for (var y = 0; y < sp.Height; y++)
+            for (var x = 0; x < sp.Width; x++)
+            {
+                var pen = sp.Pixels[y * sp.Width + x];
+                if (pen >= 0)
+                    screen.SetPixel(left + x, portraitTop + y, (byte)pen);
+            }
+        }
+        else
+        {
+            // Render built-in 16x16 hero portrait scaled 3x (48x48) inside the golden frame.
+            const int scale = 3;
+            const int left = frameCenterX - 16 * scale / 2;
+            const int top = portraitTop + 2;
+            var pal = m_hudPortraitPens[heroIndex];
+            for (var y = 0; y < 16; y++)
+            for (var x = 0; x < 16; x++)
+            {
+                byte pen;
+                if (hero.CustomPortraitPens is { Length: 256 } cp)
+                    pen = cp[y * 16 + x];
+                else
+                {
+                    var tile = hero.PortraitTile + y / 8 * 2 + x / 8;
+                    pen = TilePen(tile, x % 8, y % 8);
+                }
+                if (pen == 0 || pen >= pal.Length)
+                    continue;
+                for (var dy = 0; dy < scale; dy++)
+                for (var dx = 0; dx < scale; dx++)
+                    screen.SetPixel(left + x * scale + dx, top + y * scale + dy, pal[pen]);
+            }
+        }
+
+        // Display short name (fits inside the 60px-wide obsidian frame) and magic level.
+        var displayName = hero.Name.Length <= 7 ? hero.Name : hero.Name.Split(' ')[0];
+        if (displayName.Length > 7)
+            displayName = displayName[..7];
+        DrawText(screen, displayName, frameCenterX - displayName.Length * 4, 134, m_textGold);
+
+        var magicText = $"MAG {hero.MagicLevels}";
+        DrawText(screen, magicText, frameCenterX - magicText.Length * 4, 145, m_textCyan);
+    }
+
+    private void DrawText(PixelScreenData screen, string text, int left, int top, byte color)
+    {
+        for (var i = 0; i < text.Length; i++)
+        {
+            var code = char.ToUpperInvariant(text[i]);
+            for (var y = 0; y < 8; y++)
+            for (var x = 0; x < 8; x++)
+            {
+                var pen = TilePen(code, x, y);
+                if (pen != 0)
+                    screen.SetPixel(left + i * 8 + x, top + y, pen == 2 ? m_textBlack : color);
+            }
+        }
+    }
+
+    private byte TilePen(int tile, int x, int y) =>
+        m_data.TilePens[(tile / 128 * 8 + y) * m_data.TileStride + tile % 128 * 8 + x];
 }

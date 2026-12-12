@@ -376,6 +376,19 @@ def build_portrait(cell: Image.Image) -> Tuple[Image.Image, List[str]]:
     return out, hex_colors
 
 
+def build_select_portrait(cell: Image.Image, size: int = 52) -> Image.Image:
+    """Create a crisp 52x52 quantized RGB portrait for the Hero Selection screen golden frame."""
+    cropped = crop_to_content(cell)
+    w, h = cropped.size
+    side = max(w, h)
+    # Dark obsidian backdrop matching the ornate selection frame interior
+    sq = Image.new("RGBA", (side, side), (10, 12, 18, 255))
+    sq.paste(cropped, ((side - w) // 2, (side - h) // 2), cropped)
+    small = sq.resize((size, size), resample=Image.Resampling.LANCZOS).convert("RGB")
+    quant = small.quantize(colors=24, method=Image.Quantize.MEDIANCUT)
+    return quant.convert("RGBA")
+
+
 def pack_atlas(pen_frames: List[Tuple[str, Image.Image, int, int]]) -> Tuple[Image.Image, Dict[str, List[int]]]:
     """Pack pen frames into a 2048px-wide GoldenAxe sprite sheet."""
     padding = 2
@@ -623,9 +636,10 @@ def main() -> None:
         pen_frames.append((name, pen_img, ox, oy))
         rgb_preview_frames.append((name, render_pen_to_rgb(pen_img, palette)))
 
-    # 5. Pack 2048px-wide pen atlas + build 16x16 HUD portrait
+    # 5. Pack 2048px-wide pen atlas + build 16x16 HUD portrait + 52x52 select portrait
     atlas, frame_meta = pack_atlas(pen_frames)
     portrait_pen, portrait_colors = build_portrait(raw_cells["portrait"])
+    select_portrait = build_select_portrait(raw_cells["portrait"], size=52)
 
     thresholds = (
         [int(x.strip()) for x in args.thresholds.split(",") if x.strip()]
@@ -648,14 +662,16 @@ def main() -> None:
     args.out.mkdir(parents=True, exist_ok=True)
     atlas.save(args.out / "sheet.png")
     portrait_pen.save(args.out / "portrait.png")
+    select_portrait.save(args.out / "select-portrait.png")
     (args.out / "hero.json").write_text(json.dumps(hero_json, indent=2), encoding="utf-8")
     save_preview(rgb_preview_frames, portrait_pen, portrait_colors, args.out / "preview.png")
 
     print(f"\nExported custom hero '{args.name}' to: {args.out}")
-    print(f"  sheet.png    : {atlas.width}x{atlas.height} (4-bit pen atlas, {len(pen_frames)} frames)")
-    print(f"  portrait.png : 16x16 (3-bit pen HUD portrait)")
-    print(f"  hero.json    : schema v1, magic={args.magic}, thresholds={thresholds}")
-    print(f"  preview.png  : 3x zoomed RGB contact sheet for visual verification")
+    print(f"  sheet.png           : {atlas.width}x{atlas.height} (4-bit pen atlas, {len(pen_frames)} frames)")
+    print(f"  portrait.png        : 16x16 (3-bit pen HUD portrait)")
+    print(f"  select-portrait.png : 52x52 (selection screen portrait)")
+    print(f"  hero.json           : schema v1, magic={args.magic}, thresholds={thresholds}")
+    print(f"  preview.png         : 3x zoomed RGB contact sheet for visual verification")
 
 
 if __name__ == "__main__":

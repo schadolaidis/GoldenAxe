@@ -25,6 +25,7 @@ internal sealed record HeroDefinition(string Name, string MagicKey, int Palette,
     public Moves CustomDragonMoves { get; init; }
     public Moves CustomRedDragonMoves { get; init; }
     public byte[] CustomPortraitPens { get; init; }
+    public (int Width, int Height, int[] RgbPixels)? SelectPortrait { get; init; }
     public bool EnableWeaponSwipes { get; init; } = true;
 
     public int SleepFrame => SleepFrameOverride ?? (MagicKey switch { "ax" => 830, "tyris" => 831, _ => 832 });

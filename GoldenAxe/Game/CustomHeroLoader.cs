@@ -192,9 +192,11 @@ internal static class CustomHeroLoader
             var mountedBlueDragon = CloneMountedMoves(templateHero.DragonMoves);
             var mountedRedDragon = CloneMountedMoves(templateHero.RedDragonMoves);
 
-            // Portrait (16x16 pens + 8-color palette)
+            // Portrait (16x16 HUD pens + 8-color palette) and optional 52x52 selection-screen portrait
             var portraitPath = Path.Combine(folder, "portrait.png");
             byte[] portraitPens = File.Exists(portraitPath) ? ReadPortraitPens(portraitPath) : null;
+            var selectPortraitPath = Path.Combine(folder, "select-portrait.png");
+            var selectPortrait = File.Exists(selectPortraitPath) ? ReadSelectPortrait(selectPortraitPath) : null;
             var portraitHex = config["portraitColors"]?.ToObject<string[]>();
             var portraitColors = portraitHex is { Length: >= 8 }
                 ? portraitHex.Take(8).Select(h => int.Parse(h, NumberStyles.HexNumber, CultureInfo.InvariantCulture)).ToArray()
@@ -235,6 +237,7 @@ internal static class CustomHeroLoader
                 CustomDragonMoves = mountedBlueDragon,
                 CustomRedDragonMoves = mountedRedDragon,
                 CustomPortraitPens = portraitPens,
+                SelectPortrait = selectPortrait,
                 EnableWeaponSwipes = enableSwipes
             });
         }
@@ -314,5 +317,21 @@ internal static class CustomHeroLoader
             pens[i] = c.Alpha == 0 ? (byte)0 : (byte)Math.Clamp((int)Math.Round(c.Red / 32.0), 0, 7);
         }
         return pens;
+    }
+
+    private static (int Width, int Height, int[] RgbPixels)? ReadSelectPortrait(string path)
+    {
+        using var bitmap = SKBitmap.Decode(path);
+        if (bitmap == null || bitmap.Width <= 0 || bitmap.Height <= 0)
+            return null;
+
+        var pixels = bitmap.Pixels;
+        var rgb = new int[pixels.Length];
+        for (var i = 0; i < pixels.Length; i++)
+        {
+            var c = pixels[i];
+            rgb[i] = c.Alpha < 128 ? -1 : (c.Red << 16) | (c.Green << 8) | c.Blue;
+        }
+        return (bitmap.Width, bitmap.Height, rgb);
     }
 }

@@ -74,6 +74,54 @@ public class CustomHeroLoaderTests
         Assert.That(continued.Character.Name, Is.EqualTo("CYBER KNIGHT"));
     }
 
+    [Test]
+    public void Rax3lHeroModLoadsAndRendersCleanly()
+    {
+        var data = new ArcadeData(ArcadeData.AssetDirectory, 0);
+        var heroIndex = Array.FindIndex(data.Heroes, h => h.Name.Equals("RAX3L", StringComparison.OrdinalIgnoreCase));
+        Assert.That(heroIndex, Is.GreaterThanOrEqualTo(3), "rax3L should load as a custom hero.");
+        Assert.That(data.Heroes[heroIndex].SelectPortrait, Is.Not.Null);
+
+        var selection = HeroSelection.Load(data, hero: heroIndex, demo: false);
+        Assert.That(selection, Is.Not.Null);
+        var selectScreen = new PixelScreenData(ArcadeData.Width, ArcadeData.Height, selection.Palette);
+        selection.Draw(selectScreen, selection.Palette);
+
+        var game = new Game(data, character: heroIndex);
+        game.Add(ActorKind.Heninger, Moves.Heninger, 0x1b, 16, game.Hero.X + 24, game.Hero.Z);
+        game.Tick(new GameInput(Attack: true));
+        for (var i = 0; i < 8; i++)
+            game.Tick(default);
+        var stageScreen = new PixelScreenData(ArcadeData.Width, ArcadeData.Height, data.Palette);
+        new ArcadeRenderer(data).Draw(stageScreen, game);
+
+        var outDir = Environment.GetEnvironmentVariable("GOLDENAXE_SNAPSHOT_DIR");
+        if (!string.IsNullOrEmpty(outDir))
+        {
+            Directory.CreateDirectory(outDir);
+            SaveScaledBgra(selectScreen, Path.Combine(outDir, "rax3l_select.png"), scale: 3);
+            SaveScaledBgra(stageScreen, Path.Combine(outDir, "rax3l_stage1.png"), scale: 3);
+        }
+    }
+
+    private static void SaveScaledBgra(PixelScreenData screen, string path, int scale)
+    {
+        var bgra = new int[screen.Width * screen.Height];
+        screen.CopyToBgra(bgra);
+        using var bmp = new SKBitmap(screen.Width * scale, screen.Height * scale, SKColorType.Bgra8888, SKAlphaType.Opaque);
+        for (var y = 0; y < screen.Height; y++)
+        for (var x = 0; x < screen.Width; x++)
+        {
+            var p = bgra[y * screen.Width + x];
+            var c = new SKColor((byte)(p >> 16), (byte)(p >> 8), (byte)p, 255);
+            for (var dy = 0; dy < scale; dy++)
+            for (var dx = 0; dx < scale; dx++)
+                bmp.SetPixel(x * scale + dx, y * scale + dy, c);
+        }
+        using var fs = File.Create(path);
+        bmp.Encode(fs, SKEncodedImageFormat.Png, 100);
+    }
+
     private static void CreateSyntheticHeroMod(string heroDir)
     {
         Directory.CreateDirectory(heroDir);
