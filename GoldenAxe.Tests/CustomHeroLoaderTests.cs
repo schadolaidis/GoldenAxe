@@ -74,12 +74,14 @@ public class CustomHeroLoaderTests
         Assert.That(continued.Character.Name, Is.EqualTo("CYBER KNIGHT"));
     }
 
-    [Test]
-    public void Rax3lHeroModLoadsAndRendersCleanly()
+    [TestCase("FISTO", "fisto")]
+    [TestCase("RAX3L", "rax3l")]
+    public void BundledCustomHeroLoadsAndRendersCleanly(string heroName, string slug)
     {
         var data = new ArcadeData(ArcadeData.AssetDirectory, 0);
-        var heroIndex = Array.FindIndex(data.Heroes, h => h.Name.Equals("RAX3L", StringComparison.OrdinalIgnoreCase));
-        Assert.That(heroIndex, Is.GreaterThanOrEqualTo(3), "rax3L should load as a custom hero.");
+        Assert.That(data.Heroes.Length, Is.GreaterThanOrEqualTo(5), "Built-in 3 + Fisto + rax3L should be loaded.");
+        var heroIndex = Array.FindIndex(data.Heroes, h => h.Name.Equals(heroName, StringComparison.OrdinalIgnoreCase));
+        Assert.That(heroIndex, Is.GreaterThanOrEqualTo(3), $"{heroName} should load as a custom hero.");
         Assert.That(data.Heroes[heroIndex].SelectPortrait, Is.Not.Null);
 
         var selection = HeroSelection.Load(data, hero: heroIndex, demo: false);
@@ -99,8 +101,8 @@ public class CustomHeroLoaderTests
         if (!string.IsNullOrEmpty(outDir))
         {
             Directory.CreateDirectory(outDir);
-            SaveScaledBgra(selectScreen, Path.Combine(outDir, "rax3l_select.png"), scale: 3);
-            SaveScaledBgra(stageScreen, Path.Combine(outDir, "rax3l_stage1.png"), scale: 3);
+            SaveScaledBgra(selectScreen, Path.Combine(outDir, $"{slug}_select.png"), scale: 3);
+            SaveScaledBgra(stageScreen, Path.Combine(outDir, $"{slug}_stage1.png"), scale: 3);
         }
     }
 
