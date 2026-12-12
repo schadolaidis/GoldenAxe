@@ -75,11 +75,12 @@ public class CustomHeroLoaderTests
     }
 
     [TestCase("FISTO", "fisto")]
+    [TestCase("PFEILCHEN", "pfeilchen")]
     [TestCase("RAX3L", "rax3l")]
     public void BundledCustomHeroLoadsAndRendersCleanly(string heroName, string slug)
     {
         var data = new ArcadeData(ArcadeData.AssetDirectory, 0);
-        Assert.That(data.Heroes.Length, Is.GreaterThanOrEqualTo(5), "Built-in 3 + Fisto + rax3L should be loaded.");
+        Assert.That(data.Heroes.Length, Is.GreaterThanOrEqualTo(6), "Built-in 3 + Fisto + Pfeilchen + rax3L should be loaded.");
         var heroIndex = Array.FindIndex(data.Heroes, h => h.Name.Equals(heroName, StringComparison.OrdinalIgnoreCase));
         Assert.That(heroIndex, Is.GreaterThanOrEqualTo(3), $"{heroName} should load as a custom hero.");
         Assert.That(data.Heroes[heroIndex].SelectPortrait, Is.Not.Null);

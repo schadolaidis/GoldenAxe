@@ -215,17 +215,19 @@ internal sealed class HeroSelection
             }
         }
 
-        // Display short name (fits inside the 60px-wide obsidian frame) and magic level.
-        var displayName = hero.Name.Length <= 7 ? hero.Name : hero.Name.Split(' ')[0];
-        if (displayName.Length > 7)
-            displayName = displayName[..7];
-        DrawText(screen, displayName, frameCenterX - displayName.Length * 4, 134, m_textGold);
+        // Display hero name (use tight 7px kerning for 8-10 char names like PFEILCHEN so they fit cleanly).
+        var displayName = hero.Name.Length <= 10 ? hero.Name : hero.Name.Split(' ')[0];
+        if (displayName.Length > 10)
+            displayName = displayName[..10];
+        var step = displayName.Length <= 7 ? 8 : 7;
+        var textWidth = (displayName.Length - 1) * step + 8;
+        DrawText(screen, displayName, frameCenterX - textWidth / 2, 134, m_textGold, step);
 
         var magicText = $"MAG {hero.MagicLevels}";
         DrawText(screen, magicText, frameCenterX - magicText.Length * 4, 145, m_textCyan);
     }
 
-    private void DrawText(PixelScreenData screen, string text, int left, int top, byte color)
+    private void DrawText(PixelScreenData screen, string text, int left, int top, byte color, int step = 8)
     {
         for (var i = 0; i < text.Length; i++)
         {
@@ -235,7 +237,7 @@ internal sealed class HeroSelection
             {
                 var pen = TilePen(code, x, y);
                 if (pen != 0)
-                    screen.SetPixel(left + i * 8 + x, top + y, pen == 2 ? m_textBlack : color);
+                    screen.SetPixel(left + i * step + x, top + y, pen == 2 ? m_textBlack : color);
             }
         }
     }
