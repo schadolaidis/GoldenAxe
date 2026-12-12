@@ -20,21 +20,28 @@ internal sealed record HeroDefinition(string Name, string MagicKey, int Palette,
     public int PotionCapacity => MagicThresholds[^1];
     public int GetMagicLevel(int potions) => Array.FindLastIndex(MagicThresholds, threshold => threshold <= potions) + 1;
 
-    public int SleepFrame => MagicKey switch { "ax" => 830, "tyris" => 831, _ => 832 };
+    public int? SelectFrameOverride { get; init; }
+    public int? SleepFrameOverride { get; init; }
+    public Moves CustomDragonMoves { get; init; }
+    public Moves CustomRedDragonMoves { get; init; }
+    public byte[] CustomPortraitPens { get; init; }
+    public bool EnableWeaponSwipes { get; init; } = true;
 
-    public Moves DragonMoves => MagicKey switch
+    public int SleepFrame => SleepFrameOverride ?? (MagicKey switch { "ax" => 830, "tyris" => 831, _ => 832 });
+
+    public Moves DragonMoves => CustomDragonMoves ?? (MagicKey switch
     {
         "ax" => new Moves(0xfd70, 0xfd8a, 0xfdd4, 0xfe1e, [0xfe68], 0xff54, 0xff54, 0xfd70, 0xff6e),
         "tyris" => new Moves(0x1362e, 0x13648, 0x13692, 0x136dc, [0x13726], 0x137a0, 0x137a0, 0x1362e, 0x137ba),
         _ => new Moves(0x16dca, 0x16de4, 0x16e2e, 0x16e78, [0x16ec2], 0x16f3c, 0x16f3c, 0x16dca, 0x16f56)
-    };
+    });
 
-    public Moves RedDragonMoves => MagicKey switch
+    public Moves RedDragonMoves => CustomRedDragonMoves ?? (MagicKey switch
     {
         "ax" => new Moves(0x10928, 0x10942, 0x1098c, 0x109d6, [0x10a20], 0x10b0c, 0x10b0c, 0x10928, 0x10b26),
         "tyris" => new Moves(0x14174, 0x1418e, 0x141d8, 0x14222, [0x1426c], 0x142e6, 0x142e6, 0x14174, 0x14300),
         _ => new Moves(0x17900, 0x1791a, 0x17964, 0x179ae, [0x179f8], 0x17a72, 0x17a72, 0x17900, 0x17a8c)
-    };
+    });
 
     public Moves RidingMoves(ActorKind mount) => mount switch
     {

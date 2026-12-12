@@ -33,7 +33,7 @@ internal static class HeroPreference
     {
         try
         {
-            if (File.Exists(s_file) && int.TryParse(File.ReadAllText(s_file), out var hero) && hero is >= 0 and <= 2)
+            if (File.Exists(s_file) && int.TryParse(File.ReadAllText(s_file), out var hero) && hero >= 0)
                 return hero;
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException)

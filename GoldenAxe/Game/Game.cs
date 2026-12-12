@@ -188,7 +188,7 @@ internal sealed class Game
     {
         m_data = data;
         m_random = random ?? Random.Shared;
-        Character = HeroDefinition.All[Math.Clamp(character, 0, 2)];
+        Character = data.Heroes[Math.Clamp(character, 0, data.Heroes.Length - 1)];
         CameraX = data.InitialCameraX;
         CameraY = m_data.CameraRange(CameraX, extendLower: false).Low;
         Hero = Add(ActorKind.Hero, Character.Moves, Character.Palette, MaxHeroHealth, 4096 - CameraX + 60, 4240);
@@ -210,7 +210,7 @@ internal sealed class Game
 
     public Game ContinueIn(ArcadeData nextArea)
     {
-        var next = new Game(nextArea, Array.IndexOf(HeroDefinition.All, Character), m_random);
+        var next = new Game(nextArea, Math.Max(0, Array.IndexOf(m_data.Heroes, Character)), m_random);
         next.Hero.Health = Hero.Health;
         next.Lives = Lives;
         next.Potions = Potions;

@@ -45,6 +45,7 @@ internal sealed class ArcadeData
 
 
     public SpriteFrame[] Frames { get; }
+    public HeroDefinition[] Heroes { get; }
     public Dictionary<int, AnimationStep[]> Animations { get; }
     public Dictionary<int, int[]> Attacks { get; }
     public Dictionary<int, int[][]> Riders { get; }
@@ -297,15 +298,23 @@ internal sealed class ArcadeData
         AreaIndex = areaIndex is >= 0 and < AreaCount ? areaIndex : throw new ArgumentOutOfRangeException(nameof(areaIndex));
         var sprites = ArcadeJson.Read<JObject>(Path.Combine(directory, "sprites.json"));
         var level = ArcadeJson.Read<JObject>(Path.Combine(directory, $"level{areaIndex + 1}.json"));
-        Frames = sprites["frames"].Select(f => new SpriteFrame((int)f[1], (int)f[2], (int)f[3], (int)f[4], (int)f[5], (int)f[6])).ToArray();
+        var framesList = sprites["frames"].Select(f => new SpriteFrame((int)f[1], (int)f[2], (int)f[3], (int)f[4], (int)f[5], (int)f[6])).ToList();
         Animations = ReadScripts(sprites["anims"], steps => steps.Select(s =>
             new AnimationStep((int)s[0], Math.Max(1, (int)s[1]), (int)s[2], (int)s[3], (int)s[4], s[5].ToObject<int[]>())).ToArray());
         FixMaceSwingPoses();
         LoadEnemySwipes(directory);
         Attacks = ReadScripts(sprites["attacks"], value => value.ToObject<int[]>());
         Riders = ReadScripts(sprites["riders"], value => value.ToObject<int[][]>());
-        SpriteColors = sprites["palettes"].Select(p => Enumerable.Range(0, 16).Select(i => Hex(p.ToString().Substring(i * 6, 6))).ToArray()).ToArray();
-        (SpritePens, SpriteStride) = ReadPens(Path.Combine(directory, "sprites-0.png"), 17);
+        var spriteColorsList = sprites["palettes"].Select(p => Enumerable.Range(0, 16).Select(i => Hex(p.ToString().Substring(i * 6, 6))).ToArray()).ToList();
+        var (spritePens, spriteStride) = ReadPens(Path.Combine(directory, "sprites-0.png"), 17);
+        var includeLocalOverrides = string.Equals(Path.GetFullPath(directory), Path.GetFullPath(AssetDirectory), StringComparison.OrdinalIgnoreCase);
+        var (customHeroes, customPalettes) = CustomHeroLoader.LoadAll(
+            directory, includeLocalOverrides, framesList, Animations, Attacks, Riders, spriteColorsList, ref spritePens, spriteStride);
+        Frames = framesList.ToArray();
+        SpriteColors = spriteColorsList.ToArray();
+        SpritePens = spritePens;
+        SpriteStride = spriteStride;
+        Heroes = [..HeroDefinition.All, ..customHeroes];
         (TilePens, TileStride) = ReadPens(Path.Combine(directory, "tiles.png"), 32);
         Foreground = ReadLayer(level["fg"]);
         Background = ReadLayer(level["bg"]);
@@ -361,6 +370,7 @@ internal sealed class ArcadeData
             }
         }
         var actorPalettes = new HashSet<int> { 0x13, 0x14, 0x15, 0x18, 0x1a, 0x1b, 0x77, 0x78, 0x79, 0x38, 0x3d, 0x4a, 0x4d, 0x63, 0x64, 0x65, 0x7b, 0x23, 0x43, 0x44, 0x45, 0x1c, 0x1d, 0x86, 0x87, 0x73, 0x6f, 0x70, 0x50, 0x52, 0x39, 0x7a, 0x3c, 0x7f };
+        actorPalettes.UnionWith(customPalettes);
         foreach (var effect in Magic.Values.SelectMany(h => h).SelectMany(l => l).SelectMany(t => t)) actorPalettes.Add(effect[1]);
         if (AreaIndex == AreaCount - 1)
             actorPalettes.UnionWith(new[] { 0x5a, 0x5b, 0x5c, 0x8d, DeathAdderEntrance.BodyPilePalette, DeathAdderEntrance.SnakePalette });
@@ -446,7 +456,7 @@ internal sealed class ArcadeData
                     TilePalettes[key][group * 8 + pen] = (byte)(EagleSky.PaletteStart + pen);
             }
         }
-        PortraitPalettes = HeroDefinition.All.ToDictionary(hero => hero.PortraitTile, hero => hero.PortraitColors.Select(Map).ToArray());
+        PortraitPalettes = Heroes.ToDictionary(hero => hero.PortraitTile, hero => hero.PortraitColors.Select(Map).ToArray());
         Black = Map(0);
         White = Map(0xffffff);
         FillBackgroundGaps();

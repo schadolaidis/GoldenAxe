@@ -178,7 +178,7 @@ internal sealed class Campaign : IDisposable
                     int hero = m_selection.Hero;
                     if (IsInteractive)
                         HeroPreference.Selected = hero;
-                    if (m_game.Character != HeroDefinition.All[hero])
+                    if (m_game.Character != m_data.Heroes[hero])
                         StartGame(hero);
                     m_selection = null;
                     m_keyboard.Clear();

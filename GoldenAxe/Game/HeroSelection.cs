@@ -17,28 +17,30 @@ internal sealed class HeroSelection
     private readonly ArcadeData m_data;
     private readonly byte[][] m_pens;
     private readonly bool m_demo;
+    private readonly int m_count;
     private int m_target, m_previousDirection, m_age;
     private double m_position;
     private readonly Action<ArcadeSound, float> m_playSound;
     private int m_confirmTicks, m_fadeTicks;
 
     internal float Brightness => 1f - m_fadeTicks / (float)FadeTicks;
-    internal int Hero => (m_target % 3 + 3) % 3;
+    internal int Hero => (m_target % m_count + m_count) % m_count;
     internal Rgb[] Palette => m_skull.Palette;
 
     internal static HeroSelection Load(ArcadeData data, int hero, bool demo, Action<ArcadeSound, float> playSound = null)
     {
         var skull = ArcadeTitleCard.Load("select.png", 256);
-        return skull == null ? null : new HeroSelection(data, skull, Math.Clamp(hero, 0, 2), demo, playSound);
+        return skull == null ? null : new HeroSelection(data, skull, Math.Clamp(hero, 0, data.Heroes.Length - 1), demo, playSound);
     }
 
     private HeroSelection(ArcadeData data, ArcadeTitleCard skull, int hero, bool demo, Action<ArcadeSound, float> playSound)
     {
         m_data = data;
+        m_count = data.Heroes.Length;
         m_playSound = playSound;
         m_skull = skull;
         m_demo = demo;
-        m_target = demo ? (hero + 1) % 3 : hero;
+        m_target = demo ? (hero + 1) % m_count : hero;
         m_position = m_target;
         int count = skull.Pixels.Max() + 1;
         byte Pen(Rgb color)
@@ -46,10 +48,29 @@ internal sealed class HeroSelection
             int index = Array.IndexOf(Palette, color, 0, count);
             if (index >= 0)
                 return (byte)index;
-            Palette[count] = color;
-            return checked((byte)count++);
+            if (count < Palette.Length)
+            {
+                Palette[count] = color;
+                return (byte)count++;
+            }
+            // Fallback to nearest palette entry if custom select.png uses almost all 256 colors.
+            var best = 0;
+            var bestDist = int.MaxValue;
+            for (var i = 0; i < Palette.Length; i++)
+            {
+                var dr = color.R - Palette[i].R;
+                var dg = color.G - Palette[i].G;
+                var db = color.B - Palette[i].B;
+                var d = dr * dr * 2 + dg * dg * 3 + db * db;
+                if (d < bestDist)
+                {
+                    bestDist = d;
+                    best = i;
+                }
+            }
+            return (byte)best;
         }
-        m_pens = HeroDefinition.All.Select(h => data.SpriteColors[h.Palette]
+        m_pens = data.Heroes.Select(h => data.SpriteColors[h.Palette]
             .Select(c => Pen(new Rgb((byte)(c >> 16), (byte)(c >> 8), (byte)c))).ToArray()).ToArray();
     }
 
@@ -76,7 +97,7 @@ internal sealed class HeroSelection
                 m_playSound?.Invoke(Hero == 0 ? ArcadeSound.FireballImpact : ArcadeSound.SpellCharge, 0.5f);
             m_confirmTicks++;
         }
-        // One 120-degree turn takes about sixty set-6 video ticks.
+        // One step turn takes about sixty set-6 video ticks.
         m_position += Math.Clamp(m_target - m_position, -1.0 / 60, 1.0 / 60);
         if (Math.Abs(m_target - m_position) < 1e-7)
             m_position = m_target;
@@ -88,19 +109,21 @@ internal sealed class HeroSelection
     internal void Draw(PixelScreenData screen, Rgb[] palette)
     {
         m_skull.Draw(screen, palette, Brightness);
-        Span<(double Depth, int Hero, double X)> figures = stackalloc (double, int, double)[3];
+        var figures = new (double Depth, int Hero, double X)[m_count];
         for (int i = 0; i < figures.Length; i++)
         {
-            double angle = (i - m_position) * Math.Tau / 3;
+            double angle = (i - m_position) * Math.Tau / m_count;
             // The set-6 anchors turn around the left hand. Ax's frame sits slightly farther left.
             figures[i] = (Math.Cos(angle), i, (i == 0 ? 80 : 85) + 31 * Math.Sin(angle));
         }
-        figures.Sort();
+        Array.Sort(figures);
         foreach (var (depth, hero, x) in figures)
         {
-            var frame = m_data.Frames[450 + hero];
+            var frameIndex = m_data.Heroes[hero].SelectFrameOverride ?? (450 + hero);
+            var frame = m_data.Frames[frameIndex];
             double scale = 0.81 + 0.19 * depth;
-            int width = (int)Math.Round(frame.Width * scale), height = (int)Math.Round(frame.Height * scale);
+            int width = Math.Max(1, (int)Math.Round(frame.Width * scale));
+            int height = Math.Max(1, (int)Math.Round(frame.Height * scale));
             int left = (int)Math.Round(x - (frame.Ox + frame.Width) * scale);
             int top = (int)Math.Round(175 + 19 * depth + frame.Oy * scale);
             // Fully opaque at the front of the orbit, 45% opaque at the back.
